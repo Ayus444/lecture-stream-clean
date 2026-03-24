@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>LectureCast — Private Learning</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #1a1a26;
+      --border: rgba(255,255,255,0.07);
+      --accent: #6c63ff;
+      --accent2: #ff6584;
+      --accent3: #43e97b;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --radius: 16px;
+      --font-display: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    html { font-size: 16px; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Noise texture overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    /* ─── AUTH SCREEN ──────────────────────────────────────────────────────── */
+    #auth-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      background: radial-gradient(ellipse 120% 100% at 50% -10%, rgba(108,99,255,0.18) 0%, transparent 60%), var(--bg);
+      padding: 24px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 48px 40px;
+      position: relative;
+      overflow: hidden;
+      animation: slideUp 0.5s cubic-bezier(0.16,1,0.3,1);
+    }
+
+    .auth-card::before {
+      content: '';
+      position: absolute;
+      top: -80px; left: -80px;
+      width: 240px; height: 240px;
+      background: radial-gradient(circle, rgba(108,99,255,0.2) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .auth-logo {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .auth-tagline {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 36px;
+    }
+
+    .auth-tabs {
+      display: flex;
+      background: var(--surface2);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 28px;
+      gap: 4px;
+    }
+
+    .auth-tab {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 9px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .auth-tab.active {
+      background: var(--accent);
+      color: white;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+
+    .form-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-input:focus { border-color: var(--accent); }
+    .form-input::placeholder { color: var(--muted); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, var(--accent), #9c63ff);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary:hover { transform: translateY(-1px); opacity: 0.92; }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .auth-error {
+      background: rgba(255,101,132,0.12);
+      border: 1px solid rgba(255,101,132,0.3);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: #ff8fa3;
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    /* ─── APP ──────────────────────────────────────────────────────────────── */
+    #app {
+      display: none;
+      min-height: 100vh;
+    }
+
+    /* ─── NAV ─────────────────────────────────────────────────────────────── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-logo {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .nav-actions { display: flex; align-items: center; gap: 12px; }
+
+    .nav-user {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .btn-sm {
+      padding: 7px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font-body);
+    }
+
+    .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ─── MAIN LAYOUT ─────────────────────────────────────────────────────── */
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      min-height: calc(100vh - 60px);
+    }
+
+    /* ─── SIDEBAR ─────────────────────────────────────────────────────────── */
+    aside {
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      overflow-y: auto;
+      height: calc(100vh - 60px);
+      position: sticky;
+      top: 60px;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding: 0 8px;
+    }
+
+    .sidebar-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .btn-add {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+      line-height: 1;
+    }
+    .btn-add:hover { transform: scale(1.05); }
+
+    .video-list { display: flex; flex-direction: column; gap: 4px; }
+
+    .video-item {
+      padding: 12px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: 1px solid transparent;
+      position: relative;
+    }
+
+    .video-item:hover { background: var(--surface2); }
+
+    .video-item.active {
+      background: rgba(108,99,255,0.12);
+      border-color: rgba(108,99,255,0.3);
+    }
+
+    .video-item-title {
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+
+    .video-item-meta {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-dot.ready { background: var(--accent3); }
+    .status-dot.processing { background: #ffd060; animation: pulse 1s infinite; }
+    .status-dot.error { background: var(--accent2); }
+    .status-dot.downloading { background: #60a5fa; animation: pulse 1s infinite; }
+    .status-dot.converting { background: #f97316; animation: pulse 1s infinite; }
+    .status-dot.uploading { background: #a78bfa; animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+    /* ─── PLAYER AREA ─────────────────────────────────────────────────────── */
+    main {
+      padding: 32px;
+      overflow-y: auto;
+    }
+
+    .player-container {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .player-wrapper {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #000;
+      aspect-ratio: 16/9;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px var(--border);
+    }
+
+    #video-player {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+    }
+
+    /* Custom video controls overlay */
+    .player-controls {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding: 60px 20px 16px;
+      background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 100%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .player-wrapper:hover .player-controls { opacity: 1; }
+
+    .speed-btn {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      padding: 4px 10px;
+      color: white;
+      font-size: 12px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .speed-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .speed-btn:hover:not(.active) { background: rgba(255,255,255,0.25); }
+
+    .speed-label {
+      color: rgba(255,255,255,0.6);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .player-spacer { flex: 1; }
+
+    /* Progress bar */
+    .progress-bar-container {
+      position: absolute;
+      bottom: 52px; left: 16px; right: 16px;
+      height: 4px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 4px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .player-wrapper:hover .progress-bar-container { opacity: 1; }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      transition: width 0.5s linear;
+      pointer-events: none;
+    }
+
+    /* ─── VIDEO INFO ──────────────────────────────────────────────────────── */
+    .video-info {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .video-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.5px;
+    }
+
+    .video-desc {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+
+    .video-badges {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .badge-purple { background: rgba(108,99,255,0.15); color: #a78bfa; }
+    .badge-green { background: rgba(67,233,123,0.15); color: #6ee7b7; }
+    .badge-orange { background: rgba(249,115,22,0.15); color: #fdba74; }
+
+    /* ─── PLACEHOLDER SCREEN ──────────────────────────────────────────────── */
+    .welcome-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .welcome-glyph {
+      width: 100px; height: 100px;
+      background: radial-gradient(circle, rgba(108,99,255,0.3), transparent);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 48px;
+    }
+
+    .welcome-title {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 800;
+    }
+
+    .welcome-sub { color: var(--muted); font-size: 16px; max-width: 360px; }
+
+    /* ─── MODAL ───────────────────────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px;
+      width: 100%;
+      max-width: 500px;
+      transform: translateY(20px) scale(0.97);
+      transition: transform 0.25s cubic-bezier(0.16,1,0.3,1);
+      position: relative;
+    }
+
+    .modal-overlay.open .modal { transform: none; }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 24px;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 20px; right: 20px;
+      width: 32px; height: 32px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .source-toggle {
+      display: flex;
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 20px;
+    }
+
+    .source-btn {
+      flex: 1;
+      padding: 9px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 7px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .source-btn.active { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+
+    .progress-card {
+      background: var(--surface2);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 16px;
+      display: none;
+    }
+
+    .progress-card.visible { display: block; }
+
+    .progress-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      font-size: 13px;
+    }
+
+    .step-icon { width: 20px; text-align: center; }
+
+    /* ─── RESUME TOAST ────────────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      z-index: 300;
+      transition: transform 0.35s cubic-bezier(0.16,1,0.3,1);
+      white-space: nowrap;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    .toast-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: white;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: var(--font-body);
+    }
+
+    /* ─── RESPONSIVE ──────────────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        height: auto;
+        position: relative;
+        top: 0;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        max-height: 220px;
+        padding: 16px;
+      }
+
+      .video-list {
+        flex-direction: row;
+        overflow-x: auto;
+        gap: 8px;
+        padding-bottom: 8px;
+      }
+
+      .video-item {
+        min-width: 200px;
+        flex-shrink: 0;
+      }
+
+      main { padding: 16px; }
+
+      .video-title { font-size: 20px; }
+
+      .video-info { flex-direction: column; }
+
+      .player-controls { opacity: 1; }
+      .progress-bar-container { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── AUTH SCREEN ─────────────────────────────────────────────────────────── -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">⚡ LectureCast</div>
+    <div class="auth-tagline">Private lecture streaming platform</div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchTab('register')">Register</button>
+    </div>
+
+    <div id="auth-error" class="auth-error"></div>
+
+    <div class="form-group">
+      <label class="form-label">Username</label>
+      <input class="form-input" id="auth-username" type="text" placeholder="Enter username" autocomplete="username" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input class="form-input" id="auth-password" type="password" placeholder="Enter password" autocomplete="current-password" />
+    </div>
+
+    <button class="btn-primary" id="auth-btn" onclick="handleAuth()">Sign In</button>
+  </div>
+</div>
+
+<!-- ── APP ─────────────────────────────────────────────────────────────────── -->
+<div id="app">
+
+  <!-- Nav -->
+  <nav>
+    <div class="nav-logo">⚡ LectureCast</div>
+    <div class="nav-actions">
+      <span class="nav-user" id="nav-user"></span>
+      <button class="btn-sm" onclick="logout()">Sign Out</button>
+    </div>
+  </nav>
+
+  <!-- Layout -->
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <aside>
+      <div class="sidebar-header">
+        <span class="sidebar-title">Lectures</span>
+        <button class="btn-add" onclick="openModal()" title="Add Lecture">+</button>
+      </div>
+
+      <div class="video-list" id="video-list">
+        <div class="empty-state">
+          <div class="empty-icon">📚</div>
+          Loading lectures…
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main id="main-content">
+      <div class="welcome-screen">
+        <div class="welcome-glyph">🎬</div>
+        <div class="welcome-title">Select a lecture</div>
+        <div class="welcome-sub">Pick a lecture from the sidebar, or upload a new one from Telegram.</div>
+      </div>
+    </main>
+
+  </div>
+</div>
+
+<!-- ── ADD VIDEO MODAL ────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="modal" onclick="e => { if(e.target===this) closeModal() }">
+  <div class="modal" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">Add Lecture</div>
+
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" id="m-title" placeholder="e.g. Introduction to Algorithms" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <input class="form-input" id="m-desc" placeholder="Optional description" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Source</label>
+      <div class="source-toggle">
+        <button class="source-btn active" id="src-telegram" onclick="setSource('telegram')">📨 Telegram file_id</button>
+        <button class="source-btn" id="src-url" onclick="setSource('url')">🔗 Direct URL</button>
+      </div>
+    </div>
+
+    <div class="form-group" id="field-telegram">
+      <label class="form-label">Telegram File ID</label>
+      <input class="form-input" id="m-fileid" placeholder="BQACAgIAAxk..." />
+    </div>
+
+    <div class="form-group" id="field-url" style="display:none">
+      <label class="form-label">Video URL</label>
+      <input class="form-input" id="m-url" placeholder="https://example.com/video.mp4" />
+    </div>
+
+    <div id="auth-error2" class="auth-error"></div>
+
+    <button class="btn-primary" id="ingest-btn" onclick="startIngest()">🚀 Start Processing</button>
+
+    <div class="progress-card" id="progress-card">
+      <div class="progress-step" id="step-download">
+        <span class="step-icon">⬇️</span>
+        <span>Downloading video…</span>
+      </div>
+      <div class="progress-step" id="step-convert">
+        <span class="step-icon">⚙️</span>
+        <span>Converting to HLS…</span>
+      </div>
+      <div class="progress-step" id="step-upload">
+        <span class="step-icon">☁️</span>
+        <span>Uploading to Cloudflare…</span>
+      </div>
+      <div class="progress-step" id="step-ready">
+        <span class="step-icon">✅</span>
+        <span>Ready!</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── RESUME TOAST ──────────────────────────────────────────────────────── -->
+<div class="toast" id="resume-toast">
+  <span>▶ Resume from <strong id="resume-time-label"></strong>?</span>
+  <button class="toast-btn" onclick="resumePlayback()">Resume</button>
+  <button class="toast-btn" style="background:var(--surface2);color:var(--muted);" onclick="dismissToast()">Start Over</button>
+</div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const API = (window.API_BASE_URL || 'http://localhost:4000') + '/api';
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let token = localStorage.getItem('lc_token');
+let currentUser = null;
+let currentVideo = null;
+let hlsInstance = null;
+let activeTab = 'login';
+let activeSource = 'telegram';
+let pollingInterval = null;
+let saveProgressInterval = null;
+let currentVideoId = null;
+let resumeSeconds = 0;
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.auth-tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+  });
+  document.getElementById('auth-btn').textContent = tab === 'login' ? 'Sign In' : 'Create Account';
+}
+
+async function handleAuth() {
+  const username = document.getElementById('auth-username').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-error');
+  const btn = document.getElementById('auth-btn');
+
+  if (!username || !password) {
+    showAuthError('Please fill in all fields'); return;
+  }
+
+  btn.disabled = true; btn.textContent = 'Please wait…';
+  errEl.style.display = 'none';
+
+  try {
+    const endpoint = activeTab === 'login' ? '/auth/login' : '/auth/register';
+    const res = await apiFetch(endpoint, { method: 'POST', body: { username, password }, noAuth: true });
+    localStorage.setItem('lc_token', res.token);
+    token = res.token;
+    currentUser = res.user;
+    enterApp();
+  } catch (err) {
+    showAuthError(err.message || 'Authentication failed');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = activeTab === 'login' ? 'Sign In' : 'Create Account';
+  }
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function logout() {
+  localStorage.removeItem('lc_token');
+  token = null;
+  currentUser = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  stopPlayer();
+}
+
+function enterApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('nav-user').textContent = currentUser?.username || '';
+  loadVideoList();
+}
+
+// ─── API HELPER ───────────────────────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (!opts.noAuth && token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(API + path, {
+    method: opts.method || 'GET',
+    headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(err.error || 'Request failed');
+  }
+
+  return res.json();
+}
+
+// ─── VIDEO LIST ───────────────────────────────────────────────────────────────
+async function loadVideoList() {
+  try {
+    const { videos } = await apiFetch('/videos');
+    renderVideoList(videos);
+  } catch (err) {
+    console.error('Failed to load videos:', err);
+  }
+}
+
+function renderVideoList(videos) {
+  const list = document.getElementById('video-list');
+
+  if (!videos.length) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📚</div>
+        No lectures yet.<br/>Add one with the + button.
+      </div>`;
+    return;
+  }
+
+  list.innerHTML = videos.map(v => `
+    <div class="video-item ${currentVideoId === v.id ? 'active' : ''}"
+         id="vi-${v.id}"
+         onclick="selectVideo('${v.id}')">
+      <div class="video-item-title">${escHtml(v.title)}</div>
+      <div class="video-item-meta">
+        <span class="status-dot ${v.status}"></span>
+        <span>${statusLabel(v.status)}</span>
+        ${v.duration ? `<span>· ${formatDuration(v.duration)}</span>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function statusLabel(s) {
+  const map = { ready: 'Ready', downloading: 'Downloading…', converting: 'Converting…',
+                uploading: 'Uploading…', error: 'Error' };
+  return map[s] || s;
+}
+
+// ─── SELECT & PLAY VIDEO ──────────────────────────────────────────────────────
+async function selectVideo(id) {
+  try {
+    const video = await apiFetch(`/videos/${id}`);
+    currentVideoId = id;
+    currentVideo = video;
+
+    // Update sidebar active state
+    document.querySelectorAll('.video-item').forEach(el => el.classList.remove('active'));
+    const el = document.getElementById(`vi-${id}`);
+    if (el) el.classList.add('active');
+
+    if (video.status !== 'ready') {
+      renderNotReady(video);
+      return;
+    }
+
+    renderPlayer(video);
+    playVideo(video.streamUrl || video.m3u8Url);
+  } catch (err) {
+    console.error('Select video error:', err);
+  }
+}
+
+function renderNotReady(video) {
+  document.getElementById('main-content').innerHTML = `
+    <div class="welcome-screen">
+      <div class="welcome-glyph">${video.status === 'error' ? '❌' : '⏳'}</div>
+      <div class="welcome-title">${escHtml(video.title)}</div>
+      <div class="welcome-sub">${statusLabel(video.status)} — ${video.error || 'Please wait…'}</div>
+    </div>`;
+}
+
+function renderPlayer(video) {
+  const savedTime = getSavedTime(video.id);
+  resumeSeconds = savedTime;
+
+  document.getElementById('main-content').innerHTML = `
+    <div class="player-container">
+      <div class="player-wrapper" id="player-wrapper">
+        <video id="video-player" controls playsinline
+          style="width:100%;height:100%;display:block;background:#000"
+          oncontextmenu="return false"></video>
+
+        <div class="progress-bar-container" id="pb-container" onclick="seekVideo(event)">
+          <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+        </div>
+
+        <div class="player-controls">
+          <span class="speed-label">Speed</span>
+          ${[0.75, 1, 1.25, 1.5, 1.75, 2].map(s =>
+            `<button class="speed-btn ${s===1?'active':''}" data-speed="${s}" onclick="setSpeed(${s})">${s}×</button>`
+          ).join('')}
+          <div class="player-spacer"></div>
+        </div>
+      </div>
+
+      <div class="video-info">
+        <div>
+          <div class="video-title">${escHtml(video.title)}</div>
+          ${video.description ? `<div class="video-desc">${escHtml(video.description)}</div>` : ''}
+          <div class="video-badges">
+            <span class="badge badge-purple">HLS Stream</span>
+            ${video.duration ? `<span class="badge badge-green">${formatDuration(video.duration)}</span>` : ''}
+            ${video.resolution ? `<span class="badge badge-orange">${video.resolution}</span>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  if (savedTime > 5) {
+    document.getElementById('resume-time-label').textContent = formatDuration(savedTime);
+    showToast();
+  }
+}
+
+function playVideo(m3u8Url) {
+  const videoEl = document.getElementById('video-player');
+  if (!videoEl) return;
+
+  stopPlayer();
+
+  if (Hls.isSupported()) {
+    hlsInstance = new Hls({
+      enableWorker: true,
+      lowLatencyMode: false,
+      backBufferLength: 90,
+      maxBufferLength: 30,
+      maxMaxBufferLength: 600,
+      startLevel: -1,            // Auto bitrate selection
+      abrEwmaDefaultEstimate: 5000000, // Start with 5Mbps estimate
+      progressive: true,
+    });
+
+    hlsInstance.loadSource(m3u8Url);
+    hlsInstance.attachMedia(videoEl);
+    hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+      videoEl.play().catch(() => {});
+    });
+    hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+      if (data.fatal) {
+        console.error('[HLS] Fatal error:', data);
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hlsInstance.startLoad();
+        else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hlsInstance.recoverMediaError();
+      }
+    });
+  } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+    // Native HLS (Safari/iOS)
+    videoEl.src = m3u8Url;
+    videoEl.play().catch(() => {});
+  }
+
+  // Track progress for resume
+  videoEl.addEventListener('timeupdate', onTimeUpdate);
+
+  // Progress bar
+  videoEl.addEventListener('timeupdate', updateProgressBar);
+
+  // Prevent right-click download
+  videoEl.addEventListener('contextmenu', e => e.preventDefault());
+
+  saveProgressInterval = setInterval(() => {
+    if (videoEl && currentVideoId) saveTime(currentVideoId, videoEl.currentTime);
+  }, 5000);
+}
+
+function stopPlayer() {
+  clearInterval(saveProgressInterval);
+  if (hlsInstance) {
+    hlsInstance.destroy();
+    hlsInstance = null;
+  }
+}
+
+function setSpeed(speed) {
+  const videoEl = document.getElementById('video-player');
+  if (videoEl) videoEl.playbackRate = speed;
+  document.querySelectorAll('.speed-btn').forEach(b => {
+    b.classList.toggle('active', parseFloat(b.dataset.speed) === speed);
+  });
+}
+
+function updateProgressBar() {
+  const videoEl = document.getElementById('video-player');
+  const bar = document.getElementById('progress-bar');
+  if (videoEl && bar && videoEl.duration) {
+    bar.style.width = (videoEl.currentTime / videoEl.duration * 100) + '%';
+  }
+}
+
+function seekVideo(e) {
+  const videoEl = document.getElementById('video-player');
+  const container = document.getElementById('pb-container');
+  if (!videoEl || !container || !videoEl.duration) return;
+  const rect = container.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  videoEl.currentTime = pct * videoEl.duration;
+}
+
+function onTimeUpdate() {
+  const videoEl = document.getElementById('video-player');
+  if (videoEl && currentVideoId) saveTime(currentVideoId, videoEl.currentTime);
+}
+
+// ─── RESUME PLAYBACK ─────────────────────────────────────────────────────────
+function showToast() {
+  document.getElementById('resume-toast').classList.add('show');
+  setTimeout(dismissToast, 8000);
+}
+
+function dismissToast() {
+  document.getElementById('resume-toast').classList.remove('show');
+}
+
+function resumePlayback() {
+  const videoEl = document.getElementById('video-player');
+  if (videoEl && resumeSeconds > 0) {
+    videoEl.currentTime = resumeSeconds;
+    videoEl.play().catch(() => {});
+  }
+  dismissToast();
+}
+
+// ─── LOCAL STORAGE PROGRESS ───────────────────────────────────────────────────
+function saveTime(videoId, time) {
+  if (!time || time < 5) return;
+  localStorage.setItem(`lc_progress_${videoId}`, Math.floor(time));
+}
+
+function getSavedTime(videoId) {
+  return parseInt(localStorage.getItem(`lc_progress_${videoId}`) || '0', 10);
+}
+
+// ─── MODAL ────────────────────────────────────────────────────────────────────
+function openModal() {
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('progress-card').classList.remove('visible');
+  document.getElementById('auth-error2').style.display = 'none';
+  document.getElementById('ingest-btn').disabled = false;
+  document.getElementById('ingest-btn').textContent = '🚀 Start Processing';
+  if (pollingInterval) { clearInterval(pollingInterval); pollingInterval = null; }
+}
+
+function setSource(src) {
+  activeSource = src;
+  document.getElementById('src-telegram').classList.toggle('active', src === 'telegram');
+  document.getElementById('src-url').classList.toggle('active', src === 'url');
+  document.getElementById('field-telegram').style.display = src === 'telegram' ? 'block' : 'none';
+  document.getElementById('field-url').style.display = src === 'url' ? 'block' : 'none';
+}
+
+async function startIngest() {
+  const title = document.getElementById('m-title').value.trim();
+  const description = document.getElementById('m-desc').value.trim();
+  const fileId = document.getElementById('m-fileid').value.trim();
+  const url = document.getElementById('m-url').value.trim();
+  const errEl = document.getElementById('auth-error2');
+  errEl.style.display = 'none';
+
+  if (!title) { errEl.textContent = 'Title is required'; errEl.style.display = 'block'; return; }
+  if (activeSource === 'telegram' && !fileId) { errEl.textContent = 'File ID is required'; errEl.style.display = 'block'; return; }
+  if (activeSource === 'url' && !url) { errEl.textContent = 'URL is required'; errEl.style.display = 'block'; return; }
+
+  const btn = document.getElementById('ingest-btn');
+  btn.disabled = true; btn.textContent = '⏳ Processing…';
+
+  const progressCard = document.getElementById('progress-card');
+  progressCard.classList.add('visible');
+  setStepState('step-download', 'active');
+
+  try {
+    const payload = { title, description, source: activeSource };
+    if (activeSource === 'telegram') payload.fileId = fileId;
+    else payload.url = url;
+
+    const { videoId } = await apiFetch('/videos/ingest', { method: 'POST', body: payload });
+
+    // Poll for status
+    pollingInterval = setInterval(async () => {
+      try {
+        const { status, error, m3u8Url } = await apiFetch(`/videos/${videoId}/status`);
+        updateStepUI(status);
+
+        if (status === 'ready') {
+          clearInterval(pollingInterval);
+          setStepState('step-ready', 'done');
+          setTimeout(() => {
+            closeModal();
+            loadVideoList();
+            selectVideo(videoId);
+          }, 1200);
+        } else if (status === 'error') {
+          clearInterval(pollingInterval);
+          errEl.textContent = `Error: ${error || 'Processing failed'}`;
+          errEl.style.display = 'block';
+          btn.disabled = false; btn.textContent = '🚀 Start Processing';
+        }
+      } catch (e) {
+        console.error('Poll error:', e);
+      }
+    }, 3000);
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.style.display = 'block';
+    btn.disabled = false; btn.textContent = '🚀 Start Processing';
+  }
+}
+
+function setStepState(stepId, state) {
+  const el = document.getElementById(stepId);
+  if (!el) return;
+  const icon = el.querySelector('.step-icon');
+  if (state === 'active') { el.style.color = '#fff'; icon.textContent = '⏳'; }
+  else if (state === 'done') { el.style.color = '#6ee7b7'; icon.textContent = '✅'; }
+  else { el.style.color = ''; }
+}
+
+function updateStepUI(status) {
+  if (status === 'downloading') setStepState('step-download', 'active');
+  if (status === 'converting') { setStepState('step-download', 'done'); setStepState('step-convert', 'active'); }
+  if (status === 'uploading') { setStepState('step-convert', 'done'); setStepState('step-upload', 'active'); }
+  if (status === 'ready') { setStepState('step-upload', 'done'); setStepState('step-ready', 'active'); }
+}
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function formatDuration(secs) {
+  if (!secs) return '';
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = Math.floor(secs % 60);
+  return h > 0
+    ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+    : `${m}:${String(s).padStart(2,'0')}`;
+}
+
+function escHtml(str) {
+  return str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ─── KEYBOARD SHORTCUTS ───────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  const video = document.getElementById('video-player');
+  if (!video || document.activeElement?.tagName === 'INPUT') return;
+
+  if (e.code === 'Space') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  if (e.code === 'ArrowRight') video.currentTime += 10;
+  if (e.code === 'ArrowLeft') video.currentTime -= 10;
+  if (e.key === 'f') video.requestFullscreen?.();
+  if (e.key === '>') setSpeed(Math.min(2, video.playbackRate + 0.25));
+  if (e.key === '<') setSpeed(Math.max(0.25, video.playbackRate - 0.25));
+});
+
+// Close modal clicking overlay
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Enter key in auth
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('auth-screen').style.display !== 'none') {
+    handleAuth();
+  }
+});
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+(async () => {
+  if (token) {
+    try {
+      const { user } = await apiFetch('/auth/me');
+      currentUser = user;
+      enterApp();
+    } catch (_) {
+      localStorage.removeItem('lc_token');
+      token = null;
+    }
+  }
+})();
+
+// Auto-refresh video list every 15s to catch status updates
+setInterval(() => {
+  if (document.getElementById('app').style.display !== 'none') loadVideoList();
+}, 15000);
+</script>
+</body>
+</html>
